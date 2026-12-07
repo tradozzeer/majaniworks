@@ -225,23 +225,35 @@ stage.onpointermove = event => {
 };
 stage.onpointerup = stage.onpointercancel = () => { tiltOrigin = null; };
 
+const portrait = document.querySelector('.portrait img');
+const heroReturn = 120;
+let portraitReady = false;
+
 function playIntro() {
   introMotion?.progress(1).kill();
+  const smallScreen = matchMedia('(max-width: 700px)').matches;
   introMotion = gsap.timeline({defaults: {ease: easer}});
   introMotion.fromTo('.hero-word span',
     {opacity: 0, x: 24, y: 45, rotation: 5},
     {opacity: 1, x: 0, y: 0, rotation: 0, stagger: .11, duration: .85}, .12)
-    .fromTo('.portrait img', {opacity: 0, yPercent: 55}, {opacity: 1, yPercent: 0, duration: 1.55}, .32)
-    .fromTo('.intro > *', {opacity: 0, y: 28}, {opacity: 1, y: 0, stagger: .16, duration: .6}, .72)
-    .fromTo('aside li, aside a', {opacity: 0, x: 22}, {opacity: 1, x: 0, stagger: .2, duration: .6}, 1.21);
+    .fromTo(portrait, {opacity: 0, yPercent: 55, x: 0, scale: 1, transformOrigin: '50% 22%'},
+      {opacity: 1, yPercent: 0, duration: 1.55}, .32)
+    .fromTo('.intro > :not(.role)', {opacity: 0, y: 28},
+      {opacity: 1, y: 0, stagger: .16, duration: .6}, .72)
+    .fromTo('aside li, aside a', {opacity: 0, x: 22}, {opacity: 1, x: 0, stagger: .2, duration: .6}, 1.21)
+    .addLabel('pushIn', 1.6)
+    .fromTo('.role', {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: .42}, 'pushIn')
+    .to(portrait, {scale: smallScreen ? 2.4 : 2.85, x: smallScreen ? -innerWidth * .055 : 0,
+      yPercent: smallScreen ? 13 : 15, duration: .84, ease: 'power2.inOut'}, 'pushIn')
+    .to(portrait, {scale: 1, x: 0, yPercent: 0, duration: .89, ease: 'power2.inOut'}, 'pushIn+=1.28');
 }
 function startIntroWhenVisible() {
-  if (!canAnimate() || scrollY > 40) return;
+  if (!portraitReady || !canAnimate() || scrollY > heroReturn) return;
   if (document.hidden) {
     document.addEventListener('visibilitychange', startIntroWhenVisible, {once: true});
     return;
   }
-  if (!introMotion) playIntro();
+  if (!introMotion?.isActive()) playIntro();
 }
 
 renderCards();
@@ -254,6 +266,11 @@ if (window.gsap && window.ScrollTrigger) {
     return span;
   }));
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    ScrollTrigger.create({
+      start: heroReturn, end: 'max',
+      onEnter() { introMotion?.progress(1).pause(); },
+      onLeaveBack: startIntroWhenVisible
+    });
     // The hero stays behind the rising circular edge of the next scene.
     gsap.fromTo('.glow', {opacity: .12, scale: .72}, {opacity: 1, scale: 1.18, ease: 'none',
       scrollTrigger: {trigger: '.sequence', start: 'top top', end: () => '+=' + innerHeight * .33, scrub: true}});
@@ -263,6 +280,7 @@ if (window.gsap && window.ScrollTrigger) {
       scrollTrigger: {trigger: '.work', start: 'top bottom', end: 'top 35%', scrub: true}});
     fanCards({paused: true});
     ScrollTrigger.create({trigger: cards, start: 'top 84%', onEnter() { deckVisible = true; fanCards(); },
+      onEnterBack() { deckVisible = true; fanCards(); },
       onLeaveBack() { deckVisible = false; fanCards({paused: true}); }});
     gsap.to('.work-inner', {y: 32, opacity: .3, ease: 'none',
       scrollTrigger: {trigger: '.work', start: 'bottom 38%', end: 'bottom 7%', scrub: true}});
@@ -288,10 +306,16 @@ if (window.gsap && window.ScrollTrigger) {
     fanCards({replay: true});
   };
   // Start the sequence only after the portrait can be painted.
-  const portrait = document.querySelector('.portrait img');
   portrait.decode().catch(() => {}).then(() => requestAnimationFrame(() => {
-    startIntroWhenVisible();
+    portraitReady = true;
     ScrollTrigger.refresh();
+    startIntroWhenVisible();
   }));
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    ScrollTrigger.refresh();
+    if (scrollY <= heroReturn && canAnimate()) playIntro();
+    else if (deckVisible) fanCards();
+  });
   window.addEventListener('load', () => ScrollTrigger.refresh());
 }
