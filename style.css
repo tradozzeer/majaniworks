@@ -162,3 +162,15 @@ figcaption { text-align: center; margin-top: 10px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .hero { position: relative; }
 }
+
+.work-tools { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 16px; justify-content: space-between; margin: 22px 0 clamp(24px, 5vh, 55px); }
+.work-tools #filters { margin: 0; }
+.replay { color: var(--acid); border: 1px solid var(--line); border-radius: 2em; padding: 6px 11px; font: 500 13px/1.3 Arial, Helvetica, sans-serif; text-transform: none; letter-spacing: normal; }
+.replay span { display: inline-block; margin-right: 4px; transition: transform .28s ease; }
+.replay:hover { border-color: var(--acid); }
+.replay:hover span { transform: rotate(45deg); }
+.herofoot { padding-block: 8px; }
+@media (max-width: 700px) {
+  .work-tools { margin: 16px 0 25px; row-gap: 10px; }
+  .work-tools .replay { font-size: 11px; padding: 5px 8px; }
+}

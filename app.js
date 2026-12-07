@@ -10,6 +10,7 @@ const easer = 'power3.out';
 let filtered = projects;
 let page = 0;
 let spread;
+let introMotion;
 let deckVisible = false;
 let active;
 let variant = 0;
@@ -23,10 +24,10 @@ function showPreview(card, project, index) {
   img.src = project.imgs[index][0];
 }
 
-function fanCards(paused = false) {
+function fanCards({paused = false, replay = false} = {}) {
   spread?.kill();
   const items = [...cards.children];
-  if (!canAnimate() || !items.length) return;
+  if ((!canAnimate() && !replay) || !items.length) return;
   const center = cards.clientWidth / 2;
   const offsets = items.map(card => center - card.offsetLeft - card.offsetWidth / 2);
   const timeline = spread = gsap.timeline({paused, defaults: {ease: easer}});
@@ -42,6 +43,8 @@ function fanCards(paused = false) {
   if (belvans) {
     const cover = belvans.querySelector('.cover');
     const project = projects.find(p => p.id === 'belvans');
+    gsap.set(cover, {clearProps: 'transform'});
+    showPreview(belvans, project, 0);
     // The first course poster turns over once, as in the motion test.
     const preview = new Image();
     preview.src = project.imgs[1][0];
@@ -222,6 +225,25 @@ stage.onpointermove = event => {
 };
 stage.onpointerup = stage.onpointercancel = () => { tiltOrigin = null; };
 
+function playIntro() {
+  introMotion?.progress(1).kill();
+  introMotion = gsap.timeline({defaults: {ease: easer}});
+  introMotion.fromTo('.hero-word span',
+    {opacity: 0, x: 24, y: 45, rotation: 5},
+    {opacity: 1, x: 0, y: 0, rotation: 0, stagger: .11, duration: .85}, .12)
+    .fromTo('.portrait img', {opacity: 0, yPercent: 55}, {opacity: 1, yPercent: 0, duration: 1.55}, .32)
+    .fromTo('.intro > *', {opacity: 0, y: 28}, {opacity: 1, y: 0, stagger: .16, duration: .6}, .72)
+    .fromTo('aside li, aside a', {opacity: 0, x: 22}, {opacity: 1, x: 0, stagger: .2, duration: .6}, 1.21);
+}
+function startIntroWhenVisible() {
+  if (!canAnimate() || scrollY > 40) return;
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', startIntroWhenVisible, {once: true});
+    return;
+  }
+  if (!introMotion) playIntro();
+}
+
 renderCards();
 if (window.gsap && window.ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger);
@@ -232,11 +254,6 @@ if (window.gsap && window.ScrollTrigger) {
     return span;
   }));
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    const intro = gsap.timeline({defaults: {ease: easer}});
-    intro.from('.hero-word span', {opacity: 0, x: 15, y: 26, rotation: 4, stagger: .065, duration: .65}, 0)
-      .from('.portrait img', {opacity: 0, yPercent: 44, duration: 1.05}, .04)
-      .from('.intro > *', {opacity: 0, y: 19, stagger: .12, duration: .48}, .34)
-      .from('aside li, aside a', {opacity: 0, x: 12, stagger: .14, duration: .45}, .82);
     // The hero stays behind the rising circular edge of the next scene.
     gsap.fromTo('.glow', {opacity: .12, scale: .72}, {opacity: 1, scale: 1.18, ease: 'none',
       scrollTrigger: {trigger: '.sequence', start: 'top top', end: () => '+=' + innerHeight * .33, scrub: true}});
@@ -244,9 +261,9 @@ if (window.gsap && window.ScrollTrigger) {
       scrollTrigger: {trigger: '.sequence', start: 'top top', end: () => '+=' + innerHeight * .24, scrub: true}});
     gsap.fromTo('.work', {clipPath: 'circle(0% at 50% 12%)'}, {clipPath: 'circle(130% at 50% 12%)', ease: 'none',
       scrollTrigger: {trigger: '.work', start: 'top bottom', end: 'top 35%', scrub: true}});
-    fanCards(true);
+    fanCards({paused: true});
     ScrollTrigger.create({trigger: cards, start: 'top 84%', onEnter() { deckVisible = true; fanCards(); },
-      onLeaveBack() { deckVisible = false; fanCards(true); }});
+      onLeaveBack() { deckVisible = false; fanCards({paused: true}); }});
     gsap.to('.work-inner', {y: 32, opacity: .3, ease: 'none',
       scrollTrigger: {trigger: '.work', start: 'bottom 38%', end: 'bottom 7%', scrub: true}});
     gsap.from('.path-row', {opacity: 0, y: 18, stagger: .1, duration: .5, scrollTrigger: {trigger: '#experience', start: 'top 88%', once: true}});
@@ -254,9 +271,27 @@ if (window.gsap && window.ScrollTrigger) {
       scrollTrigger: {trigger: '#contact', start: 'top 85%', toggleActions: 'play none none reverse'}});
     return () => {
       deckVisible = false;
+      introMotion?.progress(1).kill();
       spread?.kill();
       gsap.set(cards.querySelectorAll('button, .cover, .caption, small'), {clearProps: 'transform,opacity'});
     };
   });
+  $('replay-intro').hidden = false;
+  $('replay-cards').hidden = false;
+  $('replay-intro').onclick = () => {
+    window.scrollTo({top: 0, behavior: 'instant'});
+    playIntro();
+  };
+  $('replay-cards').onclick = () => {
+    $('work').scrollIntoView({behavior: 'instant'});
+    ScrollTrigger.update();
+    fanCards({replay: true});
+  };
+  // Start the sequence only after the portrait can be painted.
+  const portrait = document.querySelector('.portrait img');
+  portrait.decode().catch(() => {}).then(() => requestAnimationFrame(() => {
+    startIntroWhenVisible();
+    ScrollTrigger.refresh();
+  }));
   window.addEventListener('load', () => ScrollTrigger.refresh());
 }
